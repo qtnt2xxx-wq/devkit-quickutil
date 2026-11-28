@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM Cost Estimator — free token spend calculator</title>
+<meta name="description" content="Free calculator: estimate daily and monthly OpenAI / Anthropic / Google API bill from your token usage. No signup, runs 100% in your browser.">
+<style>
+:root{--bg:#0b1020;--fg:#e8ecf5;--mut:#93a0bd;--line:#22304d;--acc:#5eead4;--warn:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:28px 16px 56px}
+.wrap{max-width:780px;margin:0 auto}
+h1{font-size:25px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 20px;font-size:14px}
+.card{background:#111a2e;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+input,select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0a1222;color:var(--fg);font-size:15px}
+.btn{display:inline-block;border:0;border-radius:8px;padding:11px 16px;background:var(--acc);color:#04231d;font-weight:700;cursor:pointer;font-size:15px}
+.out{font-size:15px;white-space:pre-wrap;margin:0;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600}
+.mut{color:var(--mut);font-size:12px;margin-top:10px}
+a{color:var(--acc)}
+h2{font-size:17px;margin:0 0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>LLM Cost Estimator</h1>
+<p class="sub">Know your API bill before you ship. Pick a model, enter tokens per request and requests per day — get exact daily &amp; monthly cost. Runs offline in your browser.</p>
+
+<div class="card">
+  <div class="grid">
+    <div><label for="model">Model</label><select id="model"></select></div>
+    <div><label for="tin">Input tokens / request</label><input id="tin" type="number" min="0" step="1" value="1200"></div>
+    <div><label for="tout">Output tokens / request</label><input id="tout" type="number" min="0" step="1" value="350"></div>
+    <div><label for="rpd">Requests / day</label><input id="rpd" type="number" min="0" step="1" value="500"></div>
+  </div>
+  <p style="margin:14px 0 0"><button class="btn" id="go" type="button">Calculate cost</button></p>
+</div>
+
+<div class="card"><p class="out" id="out">Fill the fields above and press Calculate.</p></div>
+
+<div class="card">
+  <h2>Price sheet (USD per 1M tokens)</h2>
+  <table id="tbl"><thead><tr><th>Model</th><th>Input</th><th>Output</th></tr></thead><tbody></tbody></table>
+  <p class="mut">Public list prices, entered manually. Always confirm on the provider's pricing page before budgeting.</p>
+</div>
+
+<div class="card">
+  <h2>Need this tuned to your real workload?</h2>
+  <p class="sub" style="margin:0">I build and audit AI API pipelines (cost models, caching, batching, fallback routing). <a href="https://paypal.me/BDVQuang1510" rel="noopener" target="_blank">Tip / book a slot on PayPal</a>.</p>
+</div>
+
+</div>
+<script>
+var P={
+"gpt-4o-mini":[0.15,0.60],
+"gpt-4o":[2.50,10.00],
+"gpt-4.1":[2.00,8.00],
+"o3-mini":[1.10,4.40],
+"claude-haiku-4.5":[0.80,4.00],
+"claude-sonnet-4.5":[3.00,15.00],
+"claude-opus-4.1":[15.00,75.00],
+"gemini-2.5-flash":[0.30,2.50],
+"gemini-2.5-pro":[1.25,10.00],
+"llama-3.3-70b":[0.20,0.20]
+};
+function $(i){return document.getElementById(i)}
+var m=$("model"),k,keys=Object.keys(P).sort();
+for(k=0;k<keys.length;k++){
+  var o=document.createElement("option");
+  o.value=keys[k];o.textContent=keys[k];
+  m.appendChild(o);
+}
+m.value="gpt-4o-mini";
+var tb=$("tbl").querySelector("tbody");
+for(k=0;k<keys.length;k++){
+  var tr=document.createElement("tr"),a=document.createElement("td"),b=document.createElement("td"),c=document.createElement("td");
+  a.textContent=keys[k];b.textContent=P[keys[k]][0].toFixed(2);c.textContent=P[keys[k]][1].toFixed(2);
+  tr.appendChild(a);tr.appendChild(b);tr.appendChild(c);tb.appendChild(tr);
+}
+function num(id){var v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0}
+function calc(){
+  var pr=P[m.value];
+  if(!pr){$("out").textContent="Unknown model.";return}
+  var ti=num("tin"),to=num("tout"),rp=num("rpd");
+  var cin=ti*rp*pr[0]/1e6, cout=to*rp*pr[1]/1e6, day=cin+cout;
+  $("out").textContent=
+    "Model            "+m.value+"\n"+
+    "Cost per day     $"+day.toFixed(4)+"\n"+
+    "Cost per 30 days $"+(day*30).toFixed(2)+"\n"+
+    "  input  $"+cin.toFixed(4)+"   ("+(ti*rp/1e6).toFixed(3)+"M tokens @ $"+pr[0].toFixed(2)+"/M)\n"+
+    "  output $"+cout.toFixed(4)+"   ("+(to*rp/1e6).toFixed(3)+"M tokens @ $"+pr[1].toFixed(2)+"/M)\n"+
+    "Annual (x365)    $"+(day*365).toFixed(2);
+}
+$("go").addEventListener("click",calc);
+calc();
+</script>
+</body>
+</html>
